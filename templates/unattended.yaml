@@ -6,4 +6,9 @@ metadata:
   namespace: {{ .Release.Namespace }}
 stringData:
 {{- include "pyramidAnalytics.unattended.json" . | nindent 2 }}
+{{- if include "pyramidAnalytics.unattended.hasLicense" . }}
+data:
+  # installationData.license is base64; the secret volume decodes it into the raw license file
+  license: {{ .Values.unattended.installationData.license | quote }}
+{{- end }}
 {{- end }}

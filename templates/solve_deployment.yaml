@@ -16,13 +16,16 @@ spec:
         app: pasolve
         {{- include "pyramidAnalytics.selectorLabels" . | nindent 8 }}
     spec:
-{{- with (include "pyramidAnalytics.nodeSelector" (dict "root" $ "local" .Values.solve.nodeSelector "skip" .Values.solve.disableGlobalNodeSelector)) }}
+{{- with (include "pyramidAnalytics.nodeSelector" (dict "root" $ "local" .Values.solve.nodeSelector)) }}
 {{ . | indent 6 }}
 {{- end }}
       serviceAccountName: pa-service
+      {{- with .Values.solve.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ . }}
+      {{- end }}
       containers:
         - name: pasolve
-          image: "{{ .Values.repo }}/solve:{{ .Chart.AppVersion }}"
+          image: "{{ .Values.repo }}/solve:{{ include "pyramidAnalytics.imageTag" . }}"
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           readinessProbe:
             exec:

@@ -1,10 +1,22 @@
 repo: "pyramidanalytics"
 imagePullPolicy: "IfNotPresent"
+# Overrides the image tag used for every Pyramid service (ws, rtr, rte, nlp, solve, te, ai, gis).
+# Leave empty to use the chart's own appVersion (the supported, tested pairing for a given chart
+# release). Intended for development/testing only - e.g. pointing at a specific dev/CI build.
+# All services always use the same tag; mixing versions across Pyramid's components is not
+# supported. If your tag is mutable (e.g. a branch tag that gets overwritten), also set
+# imagePullPolicy to "Always" so Kubernetes actually re-pulls it.
+imageTag: ""
 # Optional nodeSelector applied to every pod, unless a specific service below defines its own nodeSelector (which then takes precedence for that service).
 # Example:
 # nodeSelector:
 #   disktype: ssd
 nodeSelector: {}
+# Annotations for the pa-service ServiceAccount, e.g. for AWS IRSA (IAM Roles for
+# Service Accounts), GCP Workload Identity, or Azure AD Workload Identity.
+serviceAccount:
+  paService:
+    annotations: {}
 #unattended is all optional, if not enabled you will get a UI on first load letting you configure it all
 unattended:
   enabled: false
@@ -93,9 +105,9 @@ unattended:
     azureBlobAccountKey: "accountKey"
     # If storageType is "AzureBlob" - Specify the account container of the azure blob
     azureContainer: "container"
-    # The text content of the pyramid license. Can be used to initialize the system with a license.
+    # The base64 content of the pyramid license. Can be used to initialize the system with a license.
     # If the field is not specified, the license can instead be uploaded to the system after installation.
-    license: "licenseTextContent"
+    license: ""
 
 # Mutual TLS for the repository PostgreSQL connection. The Secret contains certificate material;
 # Pyramid stores and transports only its mounted paths and the protected-key password.
@@ -120,7 +132,10 @@ storage:
     path: "/"
     # The address of the NFS server
     ip: "0.0.0.0"
-  
+    # StorageClass name set on both the PersistentVolume and its claim so they bind to each other.
+    # Leave empty (recommended) for "no class" - this also stops a cluster's default StorageClass from taking over the claim.
+    storageClassName: ""
+
   # GoogleStore is file store on GCP,  update the following section.
   GoogleStore:
     #This parameter specifies the VPC network that the Filestore instance will be created on.
@@ -133,10 +148,18 @@ storage:
 ws:
   # Optional nodeSelector for this service only, overrides the global nodeSelector above.
   nodeSelector: {}
-  # Set to true to opt this service out of the global nodeSelector above (has no effect if this service's own nodeSelector above is set).
-  disableGlobalNodeSelector: false
   #defult port for your ws, match this with your ingress
   port: 8181
+  # The Kubernetes Service type for the main "pyramid" Service. Defaults to LoadBalancer.
+  # Set to ClusterIP if you're fronting this with an ingress controller that handles TLS termination,
+  # so you don't provision a cloud load balancer per environment or expose the service outside the TLS layer.
+  serviceType: LoadBalancer
+  # Annotations applied to the "pyramid" Service, e.g. to configure a cloud load balancer
+  # (AWS, GCP, Azure, ...). Set them here rather than via kubectl, so they survive helm upgrades.
+  loadBalancer:
+    annotations: {}
+    # some-annotation-key: "some-value"
+    # service.beta.kubernetes.io/aws-load-balancer-type: "external"
   #how many ws would you want
   replicas: 1
   requests:
@@ -150,20 +173,25 @@ ws:
     cpu: "16000m"
     ephemeral_storage: "4Gi"
 
-  kedaAutoscaling:
+  autoscaling:
     #if enabled will use Keda to auto-scale based on active requests
     enabled: false
     minReplicas: 1
     maxReplicas: 5
     # An average number of requests per web server before scaling
     threshold: 180
+    # How often Prometheus scrapes the web servers' scaling metric (/metrics). Keep it close to the KEDA polling interval (15s).
+    scrapeInterval: 15s
+    # Seconds to wait after the last high metric value before scaling back down.
+    # Left unset - KEDA's own default (300s) applies.
+    # cooldownPeriod: 300
+    # Optionally also scale on CPU utilization percentage, in addition to the request threshold above.
+    # targetCpuUtilization: 70
 
 #rtr router is the core of request routing, deciding where to send the request
 rtr:
   # Optional nodeSelector for this service only, overrides the global nodeSelector above.
   nodeSelector: {}
-  # Set to true to opt this service out of the global nodeSelector above (has no effect if this service's own nodeSelector above is set).
-  disableGlobalNodeSelector: false
   #how many routers you want, 1 is fine for performance, 2 will increase reliability, 3 and more are meaningless
   replicas: 1
   requests:
@@ -179,8 +207,6 @@ rtr:
 rte:
   # Optional nodeSelector for this service only, overrides the global nodeSelector above.
   nodeSelector: {}
-  # Set to true to opt this service out of the global nodeSelector above (has no effect if this service's own nodeSelector above is set).
-  disableGlobalNodeSelector: false
   requests:
     #minimal amount of memory guaranteed, you can add here but don't reduce
     memory: "4000Mi"
@@ -189,7 +215,7 @@ rte:
     #you can increase those values to better match your nodes, based on system usage the RTE can be very cpu heavy
     memory: "8000Mi"
     cpu: "8000m"
-  #how many replicates do you want, the system will do it's best to use all of them equally 
+  #how many replicates do you want, the system will do it's best to use all of them equally
   replicas: 1
   #satellties are used to preview ETL results
   satellites: 1
@@ -207,8 +233,6 @@ rte:
 nlp:
   # Optional nodeSelector for this service only, overrides the global nodeSelector above.
   nodeSelector: {}
-  # Set to true to opt this service out of the global nodeSelector above (has no effect if this service's own nodeSelector above is set).
-  disableGlobalNodeSelector: false
   requests:
     #minimal amount of memory guaranteed, you can add here but don't reduce
     memory: "4000Mi"
@@ -231,8 +255,6 @@ nlp:
 solve:
   # Optional nodeSelector for this service only, overrides the global nodeSelector above.
   nodeSelector: {}
-  # Set to true to opt this service out of the global nodeSelector above (has no effect if this service's own nodeSelector above is set).
-  disableGlobalNodeSelector: false
   requests:
     #minimal amount of memory guaranteed, you can add here but don't reduce
     memory: "4000Mi"
@@ -241,7 +263,7 @@ solve:
     #you can increase those values to better match your nodes, based on system usage the solve can be very cpu heavy
     memory: "8000Mi"
     cpu: "4000m"
-  #how many replicates do you want, the system will do it's best to use all of them equally 
+  #how many replicates do you want, the system will do it's best to use all of them equally
   replicas: 1
   #in the event of a high cpu usage the autoscaler will add another solve server
   autoscaling:
@@ -255,8 +277,6 @@ solve:
 te:
   # Optional nodeSelector for this service only, overrides the global nodeSelector above.
   nodeSelector: {}
-  # Set to true to opt this service out of the global nodeSelector above (has no effect if this service's own nodeSelector above is set).
-  disableGlobalNodeSelector: false
   requests:
     #minimal amount of memory guaranteed, you can add here but don't reduce
     memory: "4000Mi"
@@ -276,16 +296,22 @@ te:
   printers: 2
 
   #in the event of a long queue in the task engine the autoscale will add another TE server
-  kedaAutoscaling:
+  autoscaling:
     enabled: false
     minReplicas: 1
     maxReplicas: 5
+    # How often Prometheus scrapes the task engine's scaling metric (/metricsfull). Keep it close to the KEDA polling interval (15s).
+    scrapeInterval: 15s
+    # Kept high (unlike the other services) since TE runs long ETL/print jobs - scaling a satellite
+    # down mid-run kills whatever it was processing, so we'd rather wait out a temporary queue dip.
+    cooldownPeriod: 300
+    # Optionally also scale on CPU utilization percentage, in addition to the queue depth above.
+    # targetCpuUtilization: 70
+
 #ai is the artificial intelligence server which host all Python and R script handling
 ai:
   # Optional nodeSelector for this service only, overrides the global nodeSelector above.
   nodeSelector: {}
-  # Set to true to opt this service out of the global nodeSelector above (has no effect if this service's own nodeSelector above is set).
-  disableGlobalNodeSelector: false
   requests:
     #minimal amount of memory guaranteed, you can add here but don't reduce
     memory: "4000Mi"
@@ -309,8 +335,6 @@ gis:
   enabled: true
   # Optional nodeSelector for this service only, overrides the global nodeSelector above.
   nodeSelector: {}
-  # Set to true to opt this service out of the global nodeSelector above (has no effect if this service's own nodeSelector above is set).
-  disableGlobalNodeSelector: false
   requests:
     #minimal amount of memory guaranteed, you can add here but don't reduce
     memory: "500Mi"

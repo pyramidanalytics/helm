@@ -1,4 +1,4 @@
-{{- if .Values.ws.kedaAutoscaling.enabled }}
+{{- if .Values.ws.autoscaling.enabled }}
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -8,13 +8,21 @@ spec:
   scaleTargetRef:
     name: web-service
   pollingInterval: 15
-  cooldownPeriod: 10
-  maxReplicaCount: {{.Values.ws.kedaAutoscaling.maxReplicas}}
-  minReplicaCount: {{.Values.ws.kedaAutoscaling.minReplicas}}
+  {{- with .Values.ws.autoscaling.cooldownPeriod }}
+  cooldownPeriod: {{ . }}
+  {{- end }}
+  maxReplicaCount: {{.Values.ws.autoscaling.maxReplicas}}
+  minReplicaCount: {{.Values.ws.autoscaling.minReplicas}}
   triggers:
     - type: prometheus
       metadata:
         serverAddress: "http://prometheus-service.{{ .Release.Namespace }}.svc.cluster.local:9090"
-        threshold: {{.Values.ws.kedaAutoscaling.threshold | quote }}
+        threshold: {{.Values.ws.autoscaling.threshold | quote }}
         query: max(pyramid_web_scale)
+    {{- with .Values.ws.autoscaling.targetCpuUtilization }}
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: {{ . | quote }}
+    {{- end }}
 {{- end }}

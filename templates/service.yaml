@@ -6,10 +6,14 @@ metadata:
   labels:
     app: pyramid
     {{- include "pyramidAnalytics.labels" . | nindent 4 }}
+  {{- with .Values.ws.loadBalancer.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   selector:
     app: paws
-  type: LoadBalancer
+  type: {{ .Values.ws.serviceType | default "LoadBalancer" }}
   ports:
     - name: "http"
       port: {{.Values.ws.port}}
@@ -41,6 +45,9 @@ kind: Service
 metadata:
   name: sat
   namespace: {{ .Release.Namespace }}
+  labels:
+    app: sat
+    {{- include "pyramidAnalytics.labels" . | nindent 4 }}
 spec:
   clusterIP: None
   selector:

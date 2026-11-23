@@ -16,13 +16,16 @@ spec:
         app: partr
         {{- include "pyramidAnalytics.selectorLabels" . | nindent 8 }}
     spec:
-{{- with (include "pyramidAnalytics.nodeSelector" (dict "root" $ "local" .Values.rtr.nodeSelector "skip" .Values.rtr.disableGlobalNodeSelector)) }}
+{{- with (include "pyramidAnalytics.nodeSelector" (dict "root" $ "local" .Values.rtr.nodeSelector)) }}
 {{ . | indent 6 }}
 {{- end }}
       serviceAccountName: pa-service
+      {{- with .Values.rtr.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ . }}
+      {{- end }}
       containers:
         - name: partr
-          image: "{{ .Values.repo }}/rtr:{{ .Chart.AppVersion }}"
+          image: "{{ .Values.repo }}/rtr:{{ include "pyramidAnalytics.imageTag" . }}"
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           readinessProbe:
             exec:

@@ -16,13 +16,13 @@ spec:
         app: pagis
         {{- include "pyramidAnalytics.selectorLabels" . | nindent 8 }}
     spec:
-{{- with (include "pyramidAnalytics.nodeSelector" (dict "root" $ "local" .Values.gis.nodeSelector "skip" .Values.gis.disableGlobalNodeSelector)) }}
+{{- with (include "pyramidAnalytics.nodeSelector" (dict "root" $ "local" .Values.gis.nodeSelector)) }}
 {{ . | indent 6 }}
 {{- end }}
       serviceAccountName: pa-service
       containers:
         - name: pagis
-          image: "{{ .Values.repo }}/gis:{{ .Chart.AppVersion }}"
+          image: "{{ .Values.repo }}/gis:{{ include "pyramidAnalytics.imageTag" . }}"
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           readinessProbe:
             exec:

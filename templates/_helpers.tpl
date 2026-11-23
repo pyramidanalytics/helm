@@ -36,10 +36,20 @@ Common labels
 {{- define "pyramidAnalytics.labels" -}}
 helm.sh/chart: {{ include "pyramidAnalytics.chart" . }}
 {{ include "pyramidAnalytics.selectorLabels" . }}
-{{- if .Chart.AppVersion }}
-app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+{{- if (include "pyramidAnalytics.imageTag" .) }}
+app.kubernetes.io/version: {{ include "pyramidAnalytics.imageTag" . | quote }}
 {{- end }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end }}
+
+{{/*
+The image tag used for every Pyramid service. Defaults to the chart's appVersion, but can be
+overridden via .Values.imageTag for development/testing - e.g. to point every service at a
+specific dev build. All services use the same tag, since mixing versions across Pyramid's
+components is not supported.
+*/}}
+{{- define "pyramidAnalytics.imageTag" -}}
+{{- .Values.imageTag | default .Chart.AppVersion -}}
 {{- end }}
 
 {{/*
@@ -107,10 +117,33 @@ volumes:
 {{- end }}
 {{- end }}
 
+{{- define "pyramidAnalytics.unattended.licenseDir" -}}
+/opt/pyramid/unattended-license
+{{- end }}
+
+{{- define "pyramidAnalytics.unattended.licenseFile" -}}
+{{ include "pyramidAnalytics.unattended.licenseDir" . }}/license
+{{- end }}
+
+{{/*
+Renders "true" when the unattended license should be delivered as a mounted file.
+*/}}
+{{- define "pyramidAnalytics.unattended.hasLicense" -}}
+{{- if and .Values.unattended.enabled .Values.unattended.installationData.license -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+Shared by every pod. Pass the root context, or (dict "root" $ "withLicense" true) for the pod
+running the unattended installer so it also gets the unattended license file mounted.
+*/}}
 {{- define "pyramidAnalytics.mount" -}}
-{{- $storage := (not (eq "other" $.Values.storage.type)) }}
-{{- $dbMtls := $.Values.dbMtls | default dict }}
-{{- if or $storage $dbMtls.enabled }}
+{{- $ctx := .root | default . }}
+{{- $storage := (not (eq "other" $ctx.Values.storage.type)) }}
+{{- $dbMtls := $ctx.Values.dbMtls | default dict }}
+{{- $license := and .withLicense (include "pyramidAnalytics.unattended.hasLicense" $ctx) }}
+{{- if or $storage $dbMtls.enabled $license }}
     volumeMounts:
 {{- if $storage }}
     - name: persistent-storage
@@ -118,27 +151,43 @@ volumes:
 {{- end }}
 {{- if $dbMtls.enabled }}
     - name: db-client-certs
-      mountPath: {{ include "pyramidAnalytics.dbMtls.mountPath" $ }}
+      mountPath: {{ include "pyramidAnalytics.dbMtls.mountPath" $ctx }}
+      readOnly: true
+{{- end }}
+{{- if $license }}
+    - name: unattended-license
+      mountPath: {{ include "pyramidAnalytics.unattended.licenseDir" $ctx }}
       readOnly: true
 {{- end }}
 {{- end }}
 {{- end }}
 
 {{- define "pyramidAnalytics.volume" -}}
-{{- $storage := (not (eq "other" $.Values.storage.type)) }}
-{{- $dbMtls := $.Values.dbMtls | default dict }}
-{{- if or $storage $dbMtls.enabled }}
+{{- $ctx := .root | default . }}
+{{- $storage := (not (eq "other" $ctx.Values.storage.type)) }}
+{{- $dbMtls := $ctx.Values.dbMtls | default dict }}
+{{- $license := and .withLicense (include "pyramidAnalytics.unattended.hasLicense" $ctx) }}
+{{- if or $storage $dbMtls.enabled $license }}
 volumes:
 {{- if $storage }}
 - name: persistent-storage
   persistentVolumeClaim:
-    claimName: {{ $.Values.storage.claim.name }}
+    claimName: {{ $ctx.Values.storage.claim.name }}
 {{- end }}
 {{- if $dbMtls.enabled }}
 - name: db-client-certs
   secret:
     secretName: {{ $dbMtls.secretName | default "pyramid-db-client-cert" }}
     defaultMode: 0440
+{{- end }}
+{{- if $license }}
+- name: unattended-license
+  secret:
+    secretName: unattended-installation
+    defaultMode: 0440
+    items:
+      - key: license
+        path: license
 {{- end }}
 {{- end }}
 {{- end }}
@@ -148,17 +197,12 @@ Renders a nodeSelector block for a workload.
 Pass a dict with:
   root  - the top-level context, $
   local - that workload's .Values.<service>.nodeSelector, may be nil
-  skip  - that workload's .Values.<service>.disableGlobalNodeSelector, may be nil
-A non-empty "local" selector always wins. Otherwise, unless "skip" is true, the global
-.Values.nodeSelector is used. Set "skip" to true to opt a workload out of the global
-default entirely (an empty "local" map can't be told apart from "unset", hence this flag).
+A non-empty "local" selector always wins. Otherwise, the global .Values.nodeSelector is used.
 */}}
 {{- define "pyramidAnalytics.nodeSelector" -}}
 {{- $ns := .local -}}
 {{- if not $ns -}}
-{{- if not .skip -}}
 {{- $ns = .root.Values.nodeSelector -}}
-{{- end -}}
 {{- end -}}
 {{- if $ns -}}
 nodeSelector:
@@ -175,6 +219,8 @@ nodeSelector:
 {{- if $.Values.dbMtls.enabled -}}
 {{- $_ := unset $dict "dbPass" -}}
 {{- end -}}
+{{- /* The license is delivered as a mounted file (PYRAMID_UNATTENDED_LICENSE_FILE), not inside the json */ -}}
+{{- $_ := unset $dict "license" -}}
 json: '{{ $dict | toJson }}'
 {{- end }}
 {{- end }}

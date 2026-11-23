@@ -4,5 +4,18 @@ description: A Helm chart for PyramidAnalytics Kubernetes solution
 
 type: application
 
-version: 2025.11.276
-appVersion: "2025.11.276"
+version: 2025.12.172
+appVersion: "2025.12.172"
+
+home: https://www.pyramidanalytics.com
+sources:
+  - https://github.com/pyramidanalytics/helm
+keywords:
+  - business-intelligence
+  - analytics
+  - bi
+  - reporting
+  - data-visualization
+maintainers:
+  - name: PyramidAnalytics
+    email: support@pyramidanalytics.com

@@ -11,7 +11,7 @@ spec:
   volumeMode: Filesystem
   accessModes:
     - ReadWriteMany
-  storageClassName: manual
+  storageClassName: {{ $.Values.storage.nfs.storageClassName | quote }}
   mountOptions:
     - nfsvers=4
   nfs:
@@ -26,7 +26,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteMany
-  storageClassName: ""
+  storageClassName: {{ $.Values.storage.nfs.storageClassName | quote }}
   volumeName: pyramid-storage-pv
   resources:
     requests:

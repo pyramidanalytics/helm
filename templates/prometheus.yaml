@@ -49,6 +49,7 @@ data:
       static_configs:
         - targets: ['localhost:9090']
     - job_name: 'pyramid_web'
+      scrape_interval: {{ .Values.ws.autoscaling.scrapeInterval }}
       kubernetes_sd_configs:
       - role: pod
       relabel_configs:
@@ -71,9 +72,9 @@ data:
         regex: (.+)(?::\d+);(\d+)
         replacement: $1:$2
     - job_name: 'pyramid_svc'
-      scrape_interval: 5m
+      scrape_interval: {{ .Values.te.autoscaling.scrapeInterval }}
       kubernetes_sd_configs:
-      - role: service      
+      - role: service
       relabel_configs:
       - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_scrape]
         action: keep

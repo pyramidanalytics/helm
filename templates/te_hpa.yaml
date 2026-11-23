@@ -1,4 +1,4 @@
-{{- if .Values.te.kedaAutoscaling.enabled }}
+{{- if .Values.te.autoscaling.enabled }}
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -8,13 +8,21 @@ spec:
   scaleTargetRef:
     name: task-service
   pollingInterval: 15
-  cooldownPeriod: 10
-  minReplicaCount: {{.Values.te.kedaAutoscaling.minReplicas}}
-  maxReplicaCount: {{.Values.te.kedaAutoscaling.maxReplicas}}
+  {{- with .Values.te.autoscaling.cooldownPeriod }}
+  cooldownPeriod: {{ . }}
+  {{- end }}
+  minReplicaCount: {{.Values.te.autoscaling.minReplicas}}
+  maxReplicaCount: {{.Values.te.autoscaling.maxReplicas}}
   triggers:
     - type: prometheus
       metadata:
         serverAddress: "http://prometheus-service.{{ .Release.Namespace }}.svc.cluster.local:9090"
         threshold: "100"
         query: max(pyramid_te_scale)
+    {{- with .Values.te.autoscaling.targetCpuUtilization }}
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: {{ . | quote }}
+    {{- end }}
 {{- end }}

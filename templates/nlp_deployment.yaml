@@ -16,13 +16,16 @@ spec:
         app: panlp
         {{- include "pyramidAnalytics.selectorLabels" . | nindent 8 }}
     spec:
-{{- with (include "pyramidAnalytics.nodeSelector" (dict "root" $ "local" .Values.nlp.nodeSelector "skip" .Values.nlp.disableGlobalNodeSelector)) }}
+{{- with (include "pyramidAnalytics.nodeSelector" (dict "root" $ "local" .Values.nlp.nodeSelector)) }}
 {{ . | indent 6 }}
 {{- end }}
       serviceAccountName: pa-service
+      {{- with .Values.nlp.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ . }}
+      {{- end }}
       containers:
         - name: panlp
-          image: "{{ .Values.repo }}/nlp:{{ .Chart.AppVersion }}"
+          image: "{{ .Values.repo }}/nlp:{{ include "pyramidAnalytics.imageTag" . }}"
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           readinessProbe:
             exec:

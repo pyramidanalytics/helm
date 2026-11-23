@@ -1,0 +1,333 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PyramidAnalytics Helm values",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["repo", "storage"],
+  "definitions": {
+    "nodeSelector": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cpu": { "type": "string" },
+        "memory": { "type": "string" },
+        "ephemeral_storage": { "type": "string" }
+      }
+    },
+    "hpaAutoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minReplicas": { "type": "integer", "minimum": 1 },
+        "maxReplicas": { "type": "integer", "minimum": 1 },
+        "targetCpuUtilization": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "targetMemoryUtilization": { "type": "integer", "minimum": 1, "maximum": 100 }
+      }
+    },
+    "kedaAutoscaling": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minReplicas": { "type": "integer", "minimum": 1 },
+        "maxReplicas": { "type": "integer", "minimum": 1 },
+        "threshold": { "type": "integer" },
+        "scrapeInterval": {
+          "type": "string",
+          "pattern": "^([0-9]+(ms|s|m|h|d|w|y))+$",
+          "description": "How often Prometheus scrapes this service's scaling metric, as a Prometheus duration (e.g. 15s, 1m). Keep it close to the KEDA polling interval (15s)."
+        },
+        "cooldownPeriod": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Seconds to wait after the last high metric value before scaling back down. If omitted, KEDA's own default (300s) applies."
+        },
+        "targetCpuUtilization": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Adds an additional CPU-utilization-percentage trigger alongside the metric-based one above. Optional - omit to scale on the metric above only."
+        }
+      }
+    }
+  },
+  "properties": {
+    "repo": { "type": "string", "minLength": 1 },
+    "imagePullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] },
+    "imageTag": {
+      "type": "string",
+      "description": "Overrides the image tag for every Pyramid service. Empty string = use the chart's own appVersion. Development/testing only."
+    },
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "nodeSelector": { "$ref": "#/definitions/nodeSelector" },
+
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "paService": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "annotations": { "type": "object", "additionalProperties": { "type": "string" } }
+          }
+        }
+      }
+    },
+
+    "unattended": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "installationData": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "installationType": {
+              "type": "string",
+              "enum": ["new", "existing"],
+              "description": "'new' = create a new Pyramid database schema on the given server. 'existing' = the server already contains a previously-installed Pyramid database to join, unmodified."
+            },
+            "dbLocation": {
+              "type": "integer",
+              "enum": [0, 1, 2, 3],
+              "description": "0 = Native installation (self-provided database server), 1 = AWS RDS, 2 = Azure Managed Database, 3 = GCP Cloud SQL"
+            },
+            "serverType": { "type": "string", "enum": ["SqlServer", "Postgresql"] },
+            "serverAddress": { "type": "string" },
+            "port": { "type": "integer" },
+            "createDB": {
+              "type": "string",
+              "enum": ["on", "off"],
+              "description": "'on' = the installer connects with the given credentials and creates the database. Not applicable when installationType is 'existing'."
+            },
+            "database": { "type": "string" },
+            "dbUser": { "type": "string" },
+            "dbPass": { "type": "string" },
+            "enforceDbSsl": {
+              "type": "string",
+              "enum": ["on", "off"],
+              "description": "'on' = require SSL/TLS on the repository database connection."
+            },
+            "dbSslRootCert": {
+              "type": "string",
+              "description": "Base64-encoded zip of your own CA certificate to trust for the database connection, provided inline. Mutually exclusive in purpose with dbSslRootCertPath (which points to a file path instead)."
+            },
+            "dbClientCertPath": { "type": "string" },
+            "dbClientKeyPath": { "type": "string" },
+            "dbClientKeyPassword": { "type": "string" },
+            "dbSslRootCertPath": {
+              "type": "string",
+              "description": "Filesystem path to the CA root certificate to trust for the database connection, as an alternative to inlining it via dbSslRootCert."
+            },
+            "dbProxyEnabled": {
+              "type": "boolean",
+              "description": "Enable only when serverAddress points at a TCP proxy whose own hostname is not on the upstream database's certificate. The certificate chain and repository client certificate are still validated."
+            },
+            "fips": {
+              "type": "boolean",
+              "description": "Use FIPS-compatible encryption algorithms. This disables some product functionality."
+            },
+            "firstUser": { "type": "string" },
+            "firstUserPass": { "type": "string" },
+            "storageType": {
+              "type": "string",
+              "enum": ["PersistentVolume", "AWSS3", "AzureBlob", "FTP", "SFTP", "NFS"],
+              "description": "Backing store for the Pyramid filesystem repository: PersistentVolume = Kubernetes-managed volume, AWSS3 = AWS S3 bucket, AzureBlob = Azure Blob Storage, FTP/SFTP = remote file transfer server, NFS = mounted network filesystem."
+            },
+            "storageHostName": { "type": "string" },
+            "storagePort": { "type": "integer" },
+            "storageUserName": { "type": "string" },
+            "storagePassword": { "type": "string" },
+            "storageFolder": { "type": "string" },
+            "regionId": { "type": "string" },
+            "awsAccessKeyId": {
+              "type": "string",
+              "description": "The S3 access key ID, or the literal string 'iam' to use an AWS IAM role instead (in which case awsSecretAccessKey is not needed)."
+            },
+            "awsSecretAccessKey": { "type": "string" },
+            "awsBucket": { "type": "string" },
+            "azureBlobAccountName": { "type": "string" },
+            "azureBlobAccountKey": { "type": "string" },
+            "azureContainer": { "type": "string" },
+            "license": { "type": "string" }
+          }
+        }
+      }
+    },
+
+    "dbMtls": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "secretName": { "type": "string" },
+        "mountPath": { "type": "string" }
+      }
+    },
+
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["GoogleStore", "NFS", "claim", "other"],
+          "description": "GoogleStore/NFS = chart provisions a PersistentVolume for you (see the matching sub-section below). claim = use an existing PersistentVolumeClaim (see storage.claim.name). other = external storage (FTP/AWS S3/Azure Blob) configured via the web UI or unattended installation instead."
+        },
+        "size": { "type": "string" },
+        "nfs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "path": { "type": "string" },
+            "ip": { "type": "string" },
+            "storageClassName": {
+              "type": "string",
+              "description": "StorageClass name applied to both the PersistentVolume and its claim. Empty (default) = no class on both."
+            }
+          }
+        },
+        "GoogleStore": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "network": { "type": "string" }
+          }
+        },
+        "claim": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" }
+          }
+        }
+      }
+    },
+
+    "ws": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodeSelector": { "$ref": "#/definitions/nodeSelector" },
+        "port": { "type": "integer" },
+        "serviceType": {
+          "type": "string",
+          "enum": ["LoadBalancer", "ClusterIP", "NodePort"],
+          "description": "Kubernetes Service type for the main 'pyramid' Service. Use ClusterIP behind an ingress controller that handles TLS termination."
+        },
+        "replicas": { "type": "integer", "minimum": 0 },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 0 },
+        "requests": { "$ref": "#/definitions/resources" },
+        "limits": { "$ref": "#/definitions/resources" },
+        "autoscaling": { "$ref": "#/definitions/kedaAutoscaling" },
+        "loadBalancer": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "annotations": {
+              "type": "object",
+              "additionalProperties": { "type": "string" },
+              "description": "Annotations applied to the 'pyramid' Service, e.g. service.beta.kubernetes.io/aws-load-balancer-* to configure the AWS Load Balancer Controller. Set these here rather than via kubectl, otherwise the next helm upgrade overwrites the Service and strips them."
+            }
+          }
+        }
+      }
+    },
+    "rtr": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodeSelector": { "$ref": "#/definitions/nodeSelector" },
+        "replicas": { "type": "integer", "minimum": 0 },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 0 },
+        "requests": { "$ref": "#/definitions/resources" },
+        "limits": { "$ref": "#/definitions/resources" }
+      }
+    },
+    "rte": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodeSelector": { "$ref": "#/definitions/nodeSelector" },
+        "replicas": { "type": "integer", "minimum": 0 },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 0 },
+        "requests": { "$ref": "#/definitions/resources" },
+        "limits": { "$ref": "#/definitions/resources" },
+        "satellites": { "type": "integer", "minimum": 0 },
+        "autoscaling": { "$ref": "#/definitions/hpaAutoscaling" }
+      }
+    },
+    "nlp": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodeSelector": { "$ref": "#/definitions/nodeSelector" },
+        "replicas": { "type": "integer", "minimum": 0 },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 0 },
+        "requests": { "$ref": "#/definitions/resources" },
+        "limits": { "$ref": "#/definitions/resources" },
+        "autoscaling": { "$ref": "#/definitions/hpaAutoscaling" }
+      }
+    },
+    "solve": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodeSelector": { "$ref": "#/definitions/nodeSelector" },
+        "replicas": { "type": "integer", "minimum": 0 },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 0 },
+        "requests": { "$ref": "#/definitions/resources" },
+        "limits": { "$ref": "#/definitions/resources" },
+        "autoscaling": { "$ref": "#/definitions/hpaAutoscaling" }
+      }
+    },
+    "te": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodeSelector": { "$ref": "#/definitions/nodeSelector" },
+        "replicas": { "type": "integer", "minimum": 0 },
+        "requests": { "$ref": "#/definitions/resources" },
+        "limits": { "$ref": "#/definitions/resources" },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 0 },
+        "satellites": { "type": "integer", "minimum": 0 },
+        "printers": { "type": "integer", "minimum": 0 },
+        "autoscaling": { "$ref": "#/definitions/kedaAutoscaling" }
+      }
+    },
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nodeSelector": { "$ref": "#/definitions/nodeSelector" },
+        "replicas": { "type": "integer", "minimum": 0 },
+        "terminationGracePeriodSeconds": { "type": "integer", "minimum": 0 },
+        "requests": { "$ref": "#/definitions/resources" },
+        "limits": { "$ref": "#/definitions/resources" },
+        "autoscaling": { "$ref": "#/definitions/hpaAutoscaling" }
+      }
+    },
+    "gis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "GIS supports only a single replica: true runs exactly 1, false runs 0. There is no separate replicas count for this service."
+        },
+        "nodeSelector": { "$ref": "#/definitions/nodeSelector" },
+        "requests": { "$ref": "#/definitions/resources" },
+        "limits": { "$ref": "#/definitions/resources" }
+      }
+    }
+  }
+}

@@ -12,17 +12,24 @@ spec:
   replicas: {{.Values.ws.replicas}}
   template:
     metadata:
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
       labels:
         app: paws
         {{- include "pyramidAnalytics.selectorLabels" . | nindent 8 }}
     spec:
-{{- with (include "pyramidAnalytics.nodeSelector" (dict "root" $ "local" .Values.ws.nodeSelector "skip" .Values.ws.disableGlobalNodeSelector)) }}
+{{- with (include "pyramidAnalytics.nodeSelector" (dict "root" $ "local" .Values.ws.nodeSelector)) }}
 {{ . | indent 6 }}
 {{- end }}
       serviceAccountName: installer-service
+      {{- with .Values.ws.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ . }}
+      {{- end }}
       containers:
         - name: paws
-          image: "{{ .Values.repo }}/ws:{{ .Chart.AppVersion }}"
+          image: "{{ .Values.repo }}/ws:{{ include "pyramidAnalytics.imageTag" . }}"
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           readinessProbe:
             exec:
@@ -46,9 +53,13 @@ spec:
                   ]
           env:
 {{- include "pyramidAnalytics.baseEnv" . | nindent 12 }}
+{{- if include "pyramidAnalytics.unattended.hasLicense" . }}
+            - name: PYRAMID_UNATTENDED_LICENSE_FILE
+              value: {{ include "pyramidAnalytics.unattended.licenseFile" . | quote }}
+{{- end }}
           ports:
             - containerPort: 8181
 {{- include "pyramidAnalytics.containerSecurityContext" . | nindent 10 }}
-{{- include "pyramidAnalytics.mount" . | nindent 6 }}
-{{- include "pyramidAnalytics.volume" . | nindent 6 }}
+{{- include "pyramidAnalytics.mount" (dict "root" . "withLicense" true) | nindent 6 }}
+{{- include "pyramidAnalytics.volume" (dict "root" . "withLicense" true) | nindent 6 }}
 {{- include "pyramidAnalytics.podSecurityContext" . | nindent 6 }}
