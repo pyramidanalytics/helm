@@ -74,6 +74,16 @@ entries:
     - https://pyramidanalytics.github.io/helm/packages/pyramidanalytics-2025.03.110.tgz
     version: 2025.03.110
   - apiVersion: v2
+    appVersion: 2024.09.050
+    created: "2026-11-29T14:36:43.330012+02:00"
+    description: A Helm chart for PyramidAnalytics Kubernetes solution
+    digest: db05466a1cfdc8d8a0722dd4b6e2808933fdc5fa615968e6f55034d8f948c78e
+    name: pyramidanalytics
+    type: application
+    urls:
+    - https://pyramidanalytics.github.io/helm/packages/pyramidanalytics-2024.09.050.tgz
+    version: 2024.09.050
+  - apiVersion: v2
     appVersion: 2024.08.030
     created: "2026-09-07T14:15:54.018433+03:00"
     description: A Helm chart for PyramidAnalytics Kubernetes solution
