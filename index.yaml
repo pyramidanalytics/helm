@@ -2,6 +2,28 @@ apiVersion: v1
 entries:
   pyramidanalytics:
   - apiVersion: v2
+    appVersion: 2026.00.006
+    created: "2026-12-02T12:47:57.622116+02:00"
+    description: A Helm chart for PyramidAnalytics Kubernetes solution
+    digest: f5dd78e59175f9021da6c214ab961f59f46154dd175548d94643d70db6284837
+    home: https://www.pyramidanalytics.com
+    keywords:
+    - business-intelligence
+    - analytics
+    - bi
+    - reporting
+    - data-visualization
+    maintainers:
+    - email: support@pyramidanalytics.com
+      name: PyramidAnalytics
+    name: pyramidanalytics
+    sources:
+    - https://github.com/pyramidanalytics/helm
+    type: application
+    urls:
+    - https://pyramidanalytics.github.io/helm/packages/pyramidanalytics-2026.00.006.tgz
+    version: 2026.00.006
+  - apiVersion: v2
     appVersion: 2025.12.172
     created: "2026-11-23T15:09:18.0245931+02:00"
     description: A Helm chart for PyramidAnalytics Kubernetes solution
@@ -37,7 +59,7 @@ entries:
     appVersion: 2025.11.226
     created: "2026-09-08T10:01:18.568449+03:00"
     description: A Helm chart for PyramidAnalytics Kubernetes solution
-    digest: 1663f8d5f9f25d0395e9f43c7017c13a38abaefca5dbfc3bcdfa1ef4d68d811c
+    digest: e9c25f52990e1b8bd12dbca45dd5d3d35dc7ff7be4eee0d701319435dea71f97
     name: pyramidanalytics
     type: application
     urls:
@@ -97,7 +119,7 @@ entries:
     appVersion: 2024.08.029
     created: "2026-09-04T10:24:22.768772+03:00"
     description: A Helm chart for PyramidAnalytics Kubernetes solution
-    digest: 3caa90adf56044aef98215abdd93e5236511eddedb3014812419afbec26ef2f0
+    digest: 83b61fc64ba4e1621fbd734ed54fa5ca598fc247f60dc21f10da85b206bf3add
     name: pyramidanalytics
     type: application
     urls:
@@ -107,7 +129,7 @@ entries:
     appVersion: 2024.07.021
     created: "2026-08-17T16:01:17+03:00"
     description: A Helm chart for PyramidAnalytics Kubernetes solution
-    digest: 2d68611d384c2b2d967d32dc6773a1c2947eb6f2e5b24e92031627f8589cd2dc
+    digest: 0a159d42114dc2ad7cd2fdb7beca37c862eae53f8059b3277a66d03e235c9dba
     name: pyramidanalytics
     type: application
     urls:

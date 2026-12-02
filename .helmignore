@@ -2,3 +2,5 @@
 *.md
 pyramidanalytics-*.tgz
 .git
+.claude
+.DS_Store

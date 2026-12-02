@@ -4,8 +4,8 @@ description: A Helm chart for PyramidAnalytics Kubernetes solution
 
 type: application
 
-version: 2025.12.172
-appVersion: "2025.12.172"
+version: 2026.00.006
+appVersion: "2026.00.006"
 
 home: https://www.pyramidanalytics.com
 sources:
